@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Spritrechner</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#10141c">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spritrechner">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#10141c;
+    --panel:#171d29;
+    --line:#2a3241;
+    --text:#eef1f5;
+    --muted:#8b93a1;
+    --amber:#f5a623;
+    --cyan:#33d9c4;
+    --danger:#ff5a5a;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:'Inter', sans-serif; -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  body{ padding-bottom:40px; min-height:100dvh; }
+  .mono{ font-family:'Share Tech Mono', monospace; }
+
+  header{
+    padding:calc(18px + env(safe-area-inset-top)) 18px 14px;
+    border-bottom:1px solid var(--line);
+  }
+  header h1{
+    margin:0; font-size:20px; letter-spacing:1px; font-weight:700;
+  }
+  header p{ margin:4px 0 0; color:var(--muted); font-size:13px; }
+
+  main{ padding:16px; max-width:520px; margin:0 auto; }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line);
+    padding:18px; margin-bottom:16px;
+  }
+  .panel h2{
+    margin:0 0 14px; font-size:12px; letter-spacing:1.5px; text-transform:uppercase;
+    color:var(--muted); font-weight:600;
+  }
+
+  /* --- tracker --- */
+  #tracker-idle .select-row{ display:flex; gap:8px; align-items:center; margin-bottom:14px; }
+  select, input[type=text], input[type=number], input[type=password]{
+    background:#0d1219; border:1px solid var(--line); color:var(--text);
+    padding:10px 12px; font-family:'Inter',sans-serif; font-size:14px; width:100%;
+  }
+  select:focus, input:focus{ outline:1px solid var(--cyan); }
+
+  .readout{ text-align:center; padding:18px 0; }
+  .readout .big{ font-size:52px; font-weight:400; color:var(--amber); line-height:1; }
+  .readout .unit{ font-size:14px; color:var(--muted); margin-top:4px; letter-spacing:1px; }
+  .readout .sub{ display:flex; justify-content:center; gap:28px; margin-top:16px; }
+  .readout .sub div{ text-align:center; }
+  .readout .sub .val{ font-size:20px; color:var(--cyan); }
+  .readout .sub .lbl{ font-size:11px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin-top:2px;}
+
+  .gps-status{ text-align:center; font-size:12px; color:var(--muted); margin-top:8px; }
+  .gps-status.active{ color:var(--cyan); }
+  .gps-status.error{ color:var(--danger); }
+
+  button{
+    font-family:'Inter', sans-serif; font-weight:600; border:none; cursor:pointer;
+    padding:14px; width:100%; font-size:15px; letter-spacing:0.5px;
+  }
+  .btn-start{ background:var(--amber); color:#1a1300; }
+  .btn-stop{ background:var(--danger); color:#2a0000; }
+  .btn-secondary{ background:transparent; border:1px solid var(--line); color:var(--text); }
+  .btn-cyan{ background:var(--cyan); color:#00201c; }
+  .btn-small{ padding:9px 12px; width:auto; font-size:13px; }
+  .btn-row{ display:flex; gap:8px; margin-top:10px; }
+  .btn-row button{ flex:1; }
+  button:disabled{ opacity:0.4; cursor:not-allowed; }
+  button:active:not(:disabled){ transform:translateY(1px); }
+
+  /* --- vehicles --- */
+  .veh-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--line);
+  }
+  .veh-item:last-child{ border-bottom:none; }
+  .veh-name{ font-weight:600; font-size:14px; }
+  .veh-meta{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .veh-del{ background:none; border:none; color:var(--muted); font-size:18px; width:auto; padding:4px 8px; }
+  .add-veh-form{ margin-top:12px; display:none; }
+  .add-veh-form.open{ display:block; }
+  .add-veh-form .row{ display:flex; gap:8px; margin-bottom:8px; }
+  .add-veh-form label{ font-size:11px; color:var(--muted); display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;}
+  .empty-hint{ color:var(--muted); font-size:13px; text-align:center; padding:10px 0; }
+
+  /* --- trip finish --- */
+  #finish-panel{ display:none; }
+  #finish-panel.open{ display:block; }
+  .summary-row{ display:flex; justify-content:space-between; padding:6px 0; font-size:14px; }
+  .summary-row .val{ font-family:'Share Tech Mono',monospace; color:var(--amber); }
+
+  .station-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px; border:1px solid var(--line); margin-top:8px; cursor:pointer;
+  }
+  .station-item:active{ border-color:var(--cyan); }
+  .station-item.selected{ border-color:var(--cyan); background:#0d1219; }
+  .station-name{ font-size:13px; }
+  .station-place{ font-size:11px; color:var(--muted); }
+  .station-price{ font-family:'Share Tech Mono',monospace; color:var(--cyan); font-size:16px; }
+
+  .cost-result{ text-align:center; margin-top:14px; padding:14px; border:1px solid var(--cyan); }
+  .cost-result .amount{ font-family:'Share Tech Mono',monospace; font-size:30px; color:var(--cyan); }
+  .cost-result .lbl{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:4px;}
+
+  .attribution{ font-size:11px; color:var(--muted); text-align:center; margin-top:10px; }
+  .attribution a{ color:var(--muted); }
+
+  .status-msg{ font-size:13px; padding:8px 0; color:var(--muted); }
+  .status-msg.error{ color:var(--danger); }
+
+  /* --- settings --- */
+  details{ margin-bottom:16px; }
+  summary{
+    background:var(--panel); border:1px solid var(--line); padding:14px 18px;
+    font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted);
+    font-weight:600; cursor:pointer; list-style:none;
+  }
+  summary::-webkit-details-marker{ display:none; }
+  details[open] summary{ border-bottom:none; }
+  details .panel{ margin-top:0; border-top:none; }
+  .field{ margin-bottom:12px; }
+  .field label{ font-size:11px; color:var(--muted); display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;}
+  .hint-text{ font-size:12px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .hint-text a{ color:var(--cyan); }
+
+  /* --- history --- */
+  .trip-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .trip-item:last-child{ border-bottom:none; }
+  .trip-date{ color:var(--muted); font-size:11px; }
+  .trip-cost{ font-family:'Share Tech Mono',monospace; color:var(--amber); font-size:15px; }
+  .trip-del{ background:none; border:none; color:var(--muted); width:auto; padding:2px 6px; font-size:16px; }
+  .totals-bar{
+    display:flex; justify-content:space-around; text-align:center; margin-top:14px;
+    padding-top:14px; border-top:1px solid var(--line);
+  }
+  .totals-bar .val{ font-family:'Share Tech Mono',monospace; font-size:18px; color:var(--cyan); }
+  .totals-bar .lbl{ font-size:11px; color:var(--muted); text-transform:uppercase; margin-top:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SPRITRECHNER</h1>
+  <p>Fahrten tracken, Sprit automatisch berechnen</p>
+</header>
+
+<main>
+
+  <div class="panel">
+    <h2>Fahrt</h2>
+
+    <div id="tracker-idle">
+      <div class="select-row">
+        <select id="vehicle-select"></select>
+      </div>
+      <div id="no-vehicle-hint" class="empty-hint" style="display:none;">Erst unten ein Fahrzeug anlegen, dann geht's los.</div>
+      <button id="start-btn" class="btn-start">FAHRT STARTEN</button>
+    </div>
+
+    <div id="tracker-active" style="display:none;">
+      <div class="readout">
+        <div class="big mono" id="live-distance">0.00</div>
+        <div class="unit">KILOMETER · <span id="live-vehicle"></span></div>
+        <div class="sub">
+          <div><div class="val mono" id="live-time">00:00</div><div class="lbl">Dauer</div></div>
+          <div><div class="val mono" id="live-speed">0</div><div class="lbl">km/h Ø</div></div>
+        </div>
+      </div>
+      <div class="gps-status" id="gps-status">GPS wird gesucht …</div>
+      <button id="stop-btn" class="btn-stop">FAHRT BEENDEN</button>
+    </div>
+
+    <div id="finish-panel">
+      <div class="summary-row"><span>Strecke</span><span class="val mono" id="sum-distance">–</span></div>
+      <div class="summary-row"><span>Dauer</span><span class="val mono" id="sum-duration">–</span></div>
+      <div class="summary-row"><span>Fahrzeug</span><span class="val mono" id="sum-vehicle">–</span></div>
+
+      <div id="price-fetch-block">
+        <button id="fetch-price-btn" class="btn-cyan" style="margin-top:12px;">SPRITPREISE IN DER NÄHE ABRUFEN</button>
+        <button id="manual-price-btn" class="btn-secondary" style="margin-top:8px;">Preis manuell eingeben</button>
+      </div>
+
+      <div id="price-status" class="status-msg"></div>
+      <div id="station-list"></div>
+
+      <div id="manual-price-block" style="display:none; margin-top:12px;">
+        <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:4px; text-transform:uppercase;">Preis (€ / Liter)</label>
+        <input type="number" id="manual-price-input" step="0.001" min="0" placeholder="z. B. 1.749">
+        <button id="manual-price-confirm" class="btn-small btn-secondary" style="margin-top:8px; width:100%;">Übernehmen</button>
+      </div>
+
+      <div id="cost-result" class="cost-result" style="display:none;">
+        <div class="amount mono" id="cost-amount">0,00 €</div>
+        <div class="lbl">Geschätzte Spritkosten</div>
+      </div>
+
+      <div class="attribution">Preisdaten: <a href="https://www.tankerkoenig.de" target="_blank" rel="noopener">Tankerkönig</a> (CC BY 4.0)</div>
+
+      <div class="btn-row">
+        <button id="discard-trip-btn" class="btn-secondary">Verwerfen</button>
+        <button id="save-trip-btn" class="btn-start" disabled>Fahrt speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="vehicles-panel">
+    <h2>Fahrzeuge</h2>
+    <div id="vehicle-list"></div>
+    <div id="vehicle-empty" class="empty-hint" style="display:none;">Noch keine Fahrzeuge angelegt.</div>
+    <button id="add-vehicle-toggle" class="btn-secondary" style="margin-top:12px;">+ Fahrzeug hinzufügen</button>
+    <div class="add-veh-form" id="add-vehicle-form">
+      <div class="row">
+        <div style="flex:2;">
+          <label>Name</label>
+          <input type="text" id="new-veh-name" placeholder="z. B. Škoda Roomster">
+        </div>
+        <div style="flex:1;">
+          <label>L/100km</label>
+          <input type="number" id="new-veh-consumption" step="0.1" min="0" placeholder="6.5">
+        </div>
+      </div>
+      <label>Kraftstoff</label>
+      <select id="new-veh-fuel">
+        <option value="e5">Super E5</option>
+        <option value="e10">Super E10</option>
+        <option value="diesel">Diesel</option>
+      </select>
+      <button id="save-vehicle-btn" class="btn-cyan" style="margin-top:10px;">Speichern</button>
+    </div>
+  </div>
+
+  <details id="settings-details">
+    <summary>Einstellungen</summary>
+    <div class="panel">
+      <div class="field">
+        <label>Tankerkönig API-Key</label>
+        <input type="password" id="api-key-input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+      </div>
+      <button id="save-key-btn" class="btn-secondary">Key speichern</button>
+      <div class="hint-text">
+        Kostenlosen Key gibt's unter <a href="https://onboarding.tankerkoenig.de" target="_blank" rel="noopener">onboarding.tankerkoenig.de</a>.
+        Falls die Registrierung gerade wegen Wartung pausiert ist: später nochmal versuchen, oder bis dahin Preise manuell eingeben.
+      </div>
+    </div>
+  </details>
+
+  <div class="panel">
+    <h2>Verlauf</h2>
+    <div id="history-list"></div>
+    <div id="history-empty" class="empty-hint" style="display:none;">Noch keine gespeicherten Fahrten.</div>
+    <div class="totals-bar">
+      <div><div class="val mono" id="total-km">0</div><div class="lbl">km gesamt</div></div>
+      <div><div class="val mono" id="total-cost">0 €</div><div class="lbl">Kosten gesamt</div></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(function(){
+
+  // ---------- state ----------
+  let vehicles = [];
+  let trips = [];
+  let apiKey = '';
+
+  let tracking = false;
+  let watchId = null;
+  let startTime = null;
+  let totalMeters = 0;
+  let lastPoint = null;
+  let timerInterval = null;
+  let wakeLock = null;
+  let currentVehicle = null;
+
+  let pendingTrip = null;   // { distanceKm, durationSec, vehicle, price, stationName }
+  let selectedStation = null;
+
+  // ---------- persistence ----------
+  async function loadState(){
+    try{
+      const v = await window.storage.get('vehicles');
+      vehicles = (v && v.value) ? JSON.parse(v.value) : [];
+    }catch(e){ vehicles = []; }
+    try{
+      const t = await window.storage.get('trips');
+      trips = (t && t.value) ? JSON.parse(t.value) : [];
+    }catch(e){ trips = []; }
+    try{
+      const k = await window.storage.get('tk_api_key');
+      apiKey = (k && k.value) ? k.value : '';
+    }catch(e){ apiKey = ''; }
+
+    document.getElementById('api-key-input').value = apiKey;
+    renderVehicles();
+    renderHistory();
+  }
+  async function saveVehicles(){
+    try{ await window.storage.set('vehicles', JSON.stringify(vehicles)); }catch(e){}
+  }
+  async function saveTrips(){
+    try{ await window.storage.set('trips', JSON.stringify(trips)); }catch(e){}
+  }
+  async function saveApiKey(){
+    try{ await window.storage.set('tk_api_key', apiKey); }catch(e){}
+  }
+
+  // ---------- helpers ----------
+  function haversineMeters(lat1, lng1, lat2, lng2){
+    const R = 6371000;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+  function formatDuration(sec){
+    sec = Math.floor(sec);
+    const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+    const mm = String(m).padStart(2,'0'), ss = String(s).padStart(2,'0');
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+  function fuelLabel(type){
+    return { e5:'Super E5', e10:'Super E10', diesel:'Diesel' }[type] || type;
+  }
+  function eur(n){
+    return n.toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+  }
+
+  // ---------- vehicles ----------
+  function renderVehicleOptions(){
+    const sel = document.getElementById('vehicle-select');
+    sel.innerHTML = '';
+    if(vehicles.length === 0){
+      document.getElementById('no-vehicle-hint').style.display = 'block';
+      document.getElementById('start-btn').disabled = true;
+      return;
+    }
+    document.getElementById('no-vehicle-hint').style.display = 'none';
+    document.getElementById('start-btn').disabled = false;
+    vehicles.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = `${v.name} (${fuelLabel(v.fuelType)})`;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderVehicles(){
+    const list = document.getElementById('vehicle-list');
+    list.innerHTML = '';
+    document.getElementById('vehicle-empty').style.display = vehicles.length ? 'none' : 'block';
+    vehicles.forEach(v => {
+      const row = document.createElement('div');
+      row.className = 'veh-item';
+      row.innerHTML = `
+        <div>
+          <div class="veh-name">${escapeHtml(v.name)}</div>
+          <div class="veh-meta">${v.consumption.toFixed(1)} L/100km · ${fuelLabel(v.fuelType)}</div>
+        </div>
+        <button class="veh-del" data-id="${v.id}">×</button>
+      `;
+      list.appendChild(row);
+    });
+    list.querySelectorAll('.veh-del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        vehicles = vehicles.filter(v => v.id !== btn.dataset.id);
+        saveVehicles();
+        renderVehicles();
+        renderVehicleOptions();
+      });
+    });
+    renderVehicleOptions();
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  document.getElementById('add-vehicle-toggle').addEventListener('click', () => {
+    document.getElementById('add-vehicle-form').classList.toggle('open');
+  });
+
+  document.getElementById('save-vehicle-btn').addEventListener('click', () => {
+    const name = document.getElementById('new-veh-name').value.trim();
+    const consumption = parseFloat(document.getElementById('new-veh-consumption').value);
+    const fuelType = document.getElementById('new-veh-fuel').value;
+    if(!name || !consumption || consumption <= 0){
+      alert('Bitte Name und Verbrauch angeben.');
+      return;
+    }
+    vehicles.push({ id: 'v_' + Date.now(), name, consumption, fuelType });
+    saveVehicles();
+    renderVehicles();
+    document.getElementById('new-veh-name').value = '';
+    document.getElementById('new-veh-consumption').value = '';
+    document.getElementById('add-vehicle-form').classList.remove('open');
+  });
+
+  // ---------- settings ----------
+  document.getElementById('save-key-btn').addEventListener('click', () => {
+    apiKey = document.getElementById('api-key-input').value.trim();
+    saveApiKey();
+    document.getElementById('settings-details').open = false;
+  });
+
+  // ---------- tracking ----------
+  const startBtn = document.getElementById('start-btn');
+  const stopBtn = document.getElementById('stop-btn');
+  const gpsStatus = document.getElementById('gps-status');
+
+  startBtn.addEventListener('click', startTrip);
+  stopBtn.addEventListener('click', stopTrip);
+
+  function startTrip(){
+    if(!('geolocation' in navigator)){
+      alert('Dieses Gerät/dieser Browser unterstützt keine Standortermittlung.');
+      return;
+    }
+    const vehId = document.getElementById('vehicle-select').value;
+    currentVehicle = vehicles.find(v => v.id === vehId);
+    if(!currentVehicle) return;
+
+    totalMeters = 0;
+    lastPoint = null;
+    startTime = Date.now();
+    tracking = true;
+
+    document.getElementById('tracker-idle').style.display = 'none';
+    document.getElementById('tracker-active').style.display = 'block';
+    document.getElementById('vehicles-panel').style.display = 'none';
+    document.getElementById('settings-details').style.display = 'none';
+    document.getElementById('live-vehicle').textContent = currentVehicle.name;
+    gpsStatus.textContent = 'GPS wird gesucht …';
+    gpsStatus.className = 'gps-status';
+
+    requestWakeLock();
+
+    watchId = navigator.geolocation.watchPosition(handlePosition, handleGeoError, {
+      enableHighAccuracy: true, maximumAge: 1000, timeout: 15000
+    });
+
+    timerInterval = setInterval(updateLiveReadout, 1000);
+  }
+
+  function handlePosition(pos){
+    gpsStatus.textContent = 'GPS aktiv';
+    gpsStatus.className = 'gps-status active';
+
+    const { latitude, longitude, accuracy } = pos.coords;
+    if(accuracy && accuracy > 50){
+      return; // ignore imprecise fixes
+    }
+    if(lastPoint){
+      const dist = haversineMeters(lastPoint.lat, lastPoint.lng, latitude, longitude);
+      const dt = (pos.timestamp - lastPoint.ts) / 1000;
+      const impliedSpeed = dt > 0 ? dist / dt : 0; // m/s
+      if(dist > 1 && impliedSpeed < 70){ // ignore GPS jitter & impossible jumps (>252 km/h)
+        totalMeters += dist;
+      }
+    }
+    lastPoint = { lat: latitude, lng: longitude, ts: pos.timestamp };
+    updateLiveReadout();
+  }
+
+  function handleGeoError(err){
+    gpsStatus.textContent = 'GPS-Fehler: ' + (err.message || 'kein Signal');
+    gpsStatus.className = 'gps-status error';
+  }
+
+  function updateLiveReadout(){
+    const km = totalMeters / 1000;
+    document.getElementById('live-distance').textContent = km.toFixed(2);
+    const elapsed = (Date.now() - startTime) / 1000;
+    document.getElementById('live-time').textContent = formatDuration(elapsed);
+    const avgSpeed = elapsed > 0 ? (km / (elapsed/3600)) : 0;
+    document.getElementById('live-speed').textContent = Math.round(avgSpeed);
+  }
+
+  function stopTrip(){
+    tracking = false;
+    if(watchId !== null) navigator.geolocation.clearWatch(watchId);
+    clearInterval(timerInterval);
+    releaseWakeLock();
+
+    const distanceKm = totalMeters / 1000;
+    const durationSec = (Date.now() - startTime) / 1000;
+
+    document.getElementById('tracker-active').style.display = 'none';
+
+    if(distanceKm < 0.05){
+      alert('Fahrt war kürzer als 50 m und wurde nicht gespeichert.');
+      resetToIdle();
+      return;
+    }
+
+    pendingTrip = {
+      distanceKm, durationSec,
+      vehicle: currentVehicle,
+      lat: lastPoint ? lastPoint.lat : null,
+      lng: lastPoint ? lastPoint.lng : null,
+      price: null, stationName: null
+    };
+
+    document.getElementById('sum-distance').textContent = distanceKm.toFixed(2) + ' km';
+    document.getElementById('sum-duration').textContent = formatDuration(durationSec);
+    document.getElementById('sum-vehicle').textContent = currentVehicle.name;
+
+    document.getElementById('price-fetch-block').style.display = 'block';
+    document.getElementById('manual-price-block').style.display = 'none';
+    document.getElementById('station-list').innerHTML = '';
+    document.getElementById('price-status').textContent = '';
+    document.getElementById('cost-result').style.display = 'none';
+    document.getElementById('save-trip-btn').disabled = true;
+    selectedStation = null;
+
+    document.getElementById('finish-panel').classList.add('open');
+  }
+
+  function resetToIdle(){
+    document.getElementById('tracker-idle').style.display = 'block';
+    document.getElementById('tracker-active').style.display = 'none';
+    document.getElementById('finish-panel').classList.remove('open');
+    document.getElementById('vehicles-panel').style.display = 'block';
+    document.getElementById('settings-details').style.display = 'block';
+    pendingTrip = null;
+    selectedStation = null;
+  }
+
+  async function requestWakeLock(){
+    try{
+      if('wakeLock' in navigator){
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    }catch(e){ /* not supported / denied, ignore */ }
+  }
+  function releaseWakeLock(){
+    try{ wakeLock && wakeLock.release(); }catch(e){}
+    wakeLock = null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if(tracking && document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  // ---------- price fetching ----------
+  document.getElementById('fetch-price-btn').addEventListener('click', fetchNearbyPrices);
+  document.getElementById('manual-price-btn').addEventListener('click', () => {
+    document.getElementById('manual-price-block').style.display = 'block';
+  });
+  document.getElementById('manual-price-confirm').addEventListener('click', () => {
+    const val = parseFloat(document.getElementById('manual-price-input').value);
+    if(!val || val <= 0){ alert('Bitte einen gültigen Preis eingeben.'); return; }
+    applyPrice(val, 'manuell eingetragen');
+  });
+
+  async function fetchNearbyPrices(){
+    const statusEl = document.getElementById('price-status');
+    if(!apiKey){
+      statusEl.textContent = 'Kein API-Key hinterlegt. Trag ihn unter Einstellungen ein, oder nutze "Preis manuell eingeben".';
+      statusEl.className = 'status-msg error';
+      return;
+    }
+    if(!pendingTrip.lat || !pendingTrip.lng){
+      statusEl.textContent = 'Kein Standort verfügbar. Bitte Preis manuell eingeben.';
+      statusEl.className = 'status-msg error';
+      return;
+    }
+    statusEl.textContent = 'Preise werden abgerufen …';
+    statusEl.className = 'status-msg';
+
+    const fuelType = pendingTrip.vehicle.fuelType;
+    const url = `https://creativecommons.tankerkoenig.de/json/list.php?lat=${pendingTrip.lat}&lng=${pendingTrip.lng}&rad=10&sort=price&type=${fuelType}&apikey=${encodeURIComponent(apiKey)}`;
+
+    try{
+      const res = await fetch(url);
+      const data = await res.json();
+      if(!data.ok){
+        statusEl.textContent = 'Fehler: ' + (data.message || 'unbekannt');
+        statusEl.className = 'status-msg error';
+        return;
+      }
+      const open = (data.stations || []).filter(s => s.isOpen).slice(0, 5);
+      if(open.length === 0){
+        statusEl.textContent = 'Keine offenen Tankstellen im Umkreis gefunden.';
+        statusEl.className = 'status-msg error';
+        return;
+      }
+      statusEl.textContent = 'Tankstelle auswählen:';
+      renderStationList(open);
+    }catch(e){
+      statusEl.textContent = 'Preise konnten nicht geladen werden (Netzwerk/CORS). Bitte manuell eingeben.';
+      statusEl.className = 'status-msg error';
+    }
+  }
+
+  function renderStationList(stations){
+    const list = document.getElementById('station-list');
+    list.innerHTML = '';
+    stations.forEach(s => {
+      const price = s.price;
+      const item = document.createElement('div');
+      item.className = 'station-item';
+      item.innerHTML = `
+        <div>
+          <div class="station-name">${escapeHtml(s.name)}</div>
+          <div class="station-place">${escapeHtml(s.place)} · ${s.dist} km</div>
+        </div>
+        <div class="station-price mono">${price.toFixed(3).replace('.',',')} €</div>
+      `;
+      item.addEventListener('click', () => {
+        list.querySelectorAll('.station-item').forEach(el => el.classList.remove('selected'));
+        item.classList.add('selected');
+        applyPrice(price, s.name);
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function applyPrice(price, sourceLabel){
+    pendingTrip.price = price;
+    pendingTrip.stationName = sourceLabel;
+    const cost = (pendingTrip.distanceKm / 100) * pendingTrip.vehicle.consumption * price;
+    document.getElementById('cost-amount').textContent = eur(cost);
+    document.getElementById('cost-result').style.display = 'block';
+    document.getElementById('save-trip-btn').disabled = false;
+  }
+
+  // ---------- save / discard ----------
+  document.getElementById('discard-trip-btn').addEventListener('click', resetToIdle);
+
+  document.getElementById('save-trip-btn').addEventListener('click', () => {
+    if(!pendingTrip || pendingTrip.price === null) return;
+    const cost = (pendingTrip.distanceKm / 100) * pendingTrip.vehicle.consumption * pendingTrip.price;
+    trips.unshift({
+      id: 't_' + Date.now(),
+      date: new Date().toISOString(),
+      vehicleName: pendingTrip.vehicle.name,
+      distanceKm: pendingTrip.distanceKm,
+      durationSec: pendingTrip.durationSec,
+      fuelType: pendingTrip.vehicle.fuelType,
+      price: pendingTrip.price,
+      stationName: pendingTrip.stationName,
+      costEur: cost
+    });
+    saveTrips();
+    renderHistory();
+    resetToIdle();
+  });
+
+  // ---------- history ----------
+  function renderHistory(){
+    const list = document.getElementById('history-list');
+    list.innerHTML = '';
+    document.getElementById('history-empty').style.display = trips.length ? 'none' : 'block';
+
+    let sumKm = 0, sumCost = 0;
+    trips.forEach(t => {
+      sumKm += t.distanceKm;
+      sumCost += t.costEur;
+      const d = new Date(t.date);
+      const dateStr = d.toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'2-digit' });
+      const row = document.createElement('div');
+      row.className = 'trip-item';
+      row.innerHTML = `
+        <div>
+          <div>${escapeHtml(t.vehicleName)} · ${t.distanceKm.toFixed(1)} km</div>
+          <div class="trip-date">${dateStr} · ${fuelLabel(t.fuelType)} · ${t.price.toFixed(3).replace('.',',')} €/L</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <div class="trip-cost mono">${eur(t.costEur)}</div>
+          <button class="trip-del" data-id="${t.id}">×</button>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll('.trip-del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        trips = trips.filter(t => t.id !== btn.dataset.id);
+        saveTrips();
+        renderHistory();
+      });
+    });
+
+    document.getElementById('total-km').textContent = sumKm.toFixed(1);
+    document.getElementById('total-cost').textContent = eur(sumCost);
+  }
+
+  // ---------- init ----------
+  loadState();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
